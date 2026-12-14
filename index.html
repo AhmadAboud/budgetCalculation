@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حاسبة الميزانية</title>
+<meta name="description" content="احسب كم يمكنك أن تدخر كل شهر">
+<meta name="theme-color" content="#1f5fc4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="الميزانية">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="manifest" href="manifest.json">
+<meta property="og:title" content="حاسبة الميزانية">
+<meta property="og:description" content="اعرف كم يمكنك أن تدخر كل شهر">
+<meta property="og:image" content="icons/icon-512.png">
+<style>
+  :root {
+    --bg: #f2f3f7; --card: #ffffff; --text: #1c1c1e; --muted: #6e6e73; --line: #e5e5ea;
+    --blue: #257de0; --orange: #f47230;
+    --good: #1e9e5a; --warn: #d97b00; --bad: #d93a3a;
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --card: #1c1c1e; --text: #f2f2f7; --muted: #98989f; --line: #38383a;
+            --blue: #338ced; --orange: #e76624; --good: #34c46e; --warn: #f0a020; --bad: #ff5a52; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "SF Arabic", "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px) env(safe-area-inset-left); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 14px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, select { font: inherit; font-size: 16px; color: var(--text); }
+  .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+  header.top { display: flex; align-items: center; gap: 12px; padding: 16px 4px 8px; }
+  header.top img { width: 52px; height: 52px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+  header.top h1 { margin: 0; font-size: 22px; }
+  header.top p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 16px; margin: 12px 0; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  .month-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .round { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--bg); font-size: 22px; color: var(--blue); }
+  .month-title { border: none; background: none; text-align: center; padding: 4px 8px; }
+  .month-title b { display: block; font-size: 21px; }
+  .month-title span { color: var(--blue); font-size: 13px; }
+  .link-btn { display: block; width: 100%; margin-top: 10px; border: none; background: var(--bg); color: var(--blue);
+    border-radius: 12px; padding: 11px; font-weight: 600; }
+
+  .income-row { display: flex; gap: 8px; }
+  .income-row input { flex: 1; min-width: 0; font-size: 26px; font-weight: 700; padding: 10px 12px; border-radius: 12px;
+    border: 1.5px solid var(--line); background: var(--card); }
+  .income-row input:focus { outline: none; border-color: var(--blue); }
+  .income-row select { width: 92px; text-align: center; font-weight: 600; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); padding: 0 8px; }
+
+  .hero { text-align: center; padding: 4px 0 10px; }
+  .hero .label { color: var(--muted); font-size: 14px; }
+  .hero .value { font-size: 42px; font-weight: 800; margin: 4px 0 10px; }
+  .bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 5px; }
+  .rates { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .rows div { display: flex; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); }
+  .rows div:first-child { border-top: none; }
+
+  .exp { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); width: 100%;
+    background: none; border-left: none; border-right: none; border-bottom: none; text-align: right; }
+  .exp:first-child { border-top: none; }
+  .exp .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--blue); font-size: 18px; flex: none; }
+  .exp .nm { flex: 1; min-width: 0; }
+  .exp .nm b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exp .nm span { font-size: 13px; color: var(--muted); }
+  .exp .am { font-weight: 700; }
+  .primary { width: 100%; border: none; background: var(--blue); color: #fff; border-radius: 12px; padding: 13px; font-weight: 700; font-size: 16px; margin-top: 10px; }
+  .empty { text-align: center; color: var(--muted); padding: 12px 0; }
+
+  .cat { margin: 10px 0; }
+  .cat .t { display: flex; justify-content: space-between; margin-bottom: 6px; }
+
+  .chart-legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .chart-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-left: 5px; vertical-align: -1px; }
+  #chart { width: 100%; height: auto; display: block; touch-action: manipulation; }
+  #chart text { font-size: 10px; fill: var(--muted); font-family: inherit; }
+  #chart .sel { fill: var(--text); font-weight: 700; }
+  #chart .grid { stroke: var(--line); }
+  #chart .zero { stroke: var(--muted); }
+  #chart .hit { fill: transparent; cursor: pointer; }
+  #chart .hl { fill: var(--text); opacity: .06; }
+
+  .advice { margin-top: 10px; font-weight: 600; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 8px 0 16px; }
+
+  /* النوافذ السفلية */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 10; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--card);
+    border-radius: 20px 20px 0 0; max-height: 92vh; overflow-y: auto; transform: translateY(105%); visibility: hidden; transition: transform .28s ease, visibility .28s;
+    padding: 8px 16px calc(env(safe-area-inset-bottom) + 18px); max-width: 560px; margin: 0 auto; }
+  .sheet.open { transform: none; visibility: visible; }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 10px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .sheet-head h3 { margin: 0; font-size: 17px; }
+  .text-btn { border: none; background: none; color: var(--blue); font-size: 16px; padding: 6px; }
+  .text-btn.bold { font-weight: 700; }
+  .text-btn:disabled { color: var(--muted); opacity: .5; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  .field input, .field select { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--blue); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--bg); border-radius: 20px; padding: 7px 13px; font-size: 14px; }
+  .danger { width: 100%; border: none; background: none; color: var(--bad); padding: 12px; font-size: 16px; margin-top: 6px; }
+  .err { color: var(--bad); font-size: 14px; min-height: 18px; }
+
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-head b { font-size: 24px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cal-cell { border: 2px solid transparent; border-radius: 12px; padding: 10px 4px; min-height: 68px; background: var(--bg); }
+  .cal-cell b { display: block; margin-bottom: 4px; }
+  .cal-cell span { font-size: 12px; font-weight: 700; }
+  .cal-cell.good { background: color-mix(in srgb, var(--good) 14%, var(--card)); color: var(--good); }
+  .cal-cell.warn { background: color-mix(in srgb, var(--warn) 16%, var(--card)); color: var(--warn); }
+  .cal-cell.bad  { background: color-mix(in srgb, var(--bad) 14%, var(--card)); color: var(--bad); }
+  .cal-cell.none { color: var(--muted); }
+  .cal-cell.current { border-color: var(--blue); }
+  .cal-sum { margin-top: 14px; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 22px); transform: translateX(-50%);
+    background: rgba(30,30,30,.92); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 20;
+    opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="icons/logo.png" alt="">
+    <div>
+      <h1>حاسبة الميزانية</h1>
+      <p>اعرف كم يمكنك أن تدخر كل شهر</p>
+    </div>
+  </header>
+
+  <!-- الشهر -->
+  <section class="card">
+    <div class="month-bar">
+      <button class="round" id="prevMonth" aria-label="الشهر السابق">›</button>
+      <button class="month-title" id="openCal"><b id="monthTitle"></b><span>📅 تقويم الأشهر</span></button>
+      <button class="round" id="nextMonth" aria-label="الشهر التالي">‹</button>
+    </div>
+    <button class="link-btn" id="backToday" hidden>↩︎ العودة إلى الشهر الحالي</button>
+    <button class="link-btn" id="copyPrev" hidden></button>
+  </section>
+
+  <!-- الدخل -->
+  <section class="card">
+    <h2>الدخل الشهري</h2>
+    <div class="income-row">
+      <input id="income" inputmode="decimal" placeholder="أدخل دخلك" autocomplete="off">
+      <select id="currency" aria-label="العملة"></select>
+    </div>
+    <p class="muted small" style="margin:8px 0 0">صافي الراتب أو الدخل الذي يصلك كل شهر</p>
+  </section>
+
+  <!-- النتيجة -->
+  <section class="card">
+    <div class="hero">
+      <div class="label" id="headline"></div>
+      <div class="value num" id="savingsValue"></div>
+      <div id="rateBox">
+        <div class="bar"><i id="rateBar"></i></div>
+        <div class="rates"><span id="expRate"></span><span id="savRate"></span></div>
+      </div>
+    </div>
+    <div class="rows">
+      <div><span>الدخل الشهري</span><b class="num" id="rIncome"></b></div>
+      <div><span>مجموع المصروفات</span><b class="num" id="rExpenses"></b></div>
+      <div><span>الادخار خلال سنة</span><b class="num" id="rYear"></b></div>
+    </div>
+  </section>
+
+  <!-- المخطط -->
+  <section class="card">
+    <h2><span id="chartTitle"></span></h2>
+    <div class="chart-legend"><span><i style="background:var(--blue)"></i>المصروفات</span><span><i style="background:var(--orange)"></i>الادخار</span></div>
+    <svg id="chart" viewBox="0 0 340 190" role="img" aria-label="مخطط المصروفات والادخار"></svg>
+    <p class="muted small" id="yearTotal" style="margin:8px 0 0"></p>
+  </section>
+
+  <!-- المصروفات -->
+  <section class="card">
+    <h2><span>المصروفات الشهرية</span><span class="num" id="expTotal"></span></h2>
+    <div id="expList"></div>
+    <button class="primary" id="addExp">＋ إضافة مصروف</button>
+  </section>
+
+  <!-- التوزيع -->
+  <section class="card" id="breakdownCard">
+    <h2>توزيع المصروفات من الدخل</h2>
+    <div id="breakdown"></div>
+  </section>
+
+  <!-- 50/30/20 -->
+  <section class="card" id="ruleCard">
+    <h2>قاعدة 50/30/20</h2>
+    <div class="rows">
+      <div><span>٥٠٪ للاحتياجات الأساسية</span><b class="num" id="r50"></b></div>
+      <div><span>٣٠٪ للرغبات والترفيه</span><b class="num" id="r30"></b></div>
+      <div><span>٢٠٪ للادخار</span><b class="num" id="r20"></b></div>
+    </div>
+    <div class="advice" id="advice"></div>
+    <p class="muted small" style="margin:8px 0 0">قاعدة شائعة لتقسيم الدخل، وهي إرشادية وليست ملزمة.</p>
+  </section>
+
+  <footer>✓ تُحفظ بياناتك تلقائياً على هذا الجهاز فقط<br>
+    <button class="text-btn small" id="resetMonth" style="color:var(--bad)">مسح بيانات هذا الشهر</button>
+  </footer>
+</div>
+
+<!-- نافذة المصروف -->
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="expSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sheet-head">
+    <button class="text-btn" data-close>إلغاء</button>
+    <h3 id="expSheetTitle">مصروف جديد</h3>
+    <button class="text-btn bold" id="saveExp">حفظ</button>
+  </div>
+  <div class="field"><label for="expName">الاسم</label><input id="expName" placeholder="مثال: الإيجار" autocomplete="off"></div>
+  <div class="field"><label for="expAmount">المبلغ الشهري</label><input id="expAmount" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+  <div class="field"><label for="expCat">الفئة</label><select id="expCat"></select></div>
+  <div class="err" id="expErr"></div>
+  <div id="suggestBox">
+    <p class="muted small" style="margin:6px 0 8px">اقتراحات سريعة</p>
+    <div class="chips" id="chips"></div>
+  </div>
+  <button class="danger" id="deleteExp" hidden>حذف المصروف</button>
+</div>
+
+<!-- نافذة التقويم -->
+<div class="sheet" id="calSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sheet-head">
+    <span></span><h3>تقويم الأشهر</h3><button class="text-btn bold" data-close>تم</button>
+  </div>
+  <div class="cal-head">
+    <button class="round" id="prevYear" aria-label="السنة السابقة">›</button>
+    <b id="calYear" class="num"></b>
+    <button class="round" id="nextYear" aria-label="السنة التالية">‹</button>
+  </div>
+  <div class="cal-grid" id="calGrid"></div>
+  <div class="card cal-sum" style="background:var(--bg)">
+    <div class="rows" id="calSum"></div>
+  </div>
+  <p class="muted small" style="text-align:center">▲ الأخضر: ادخار ١٠٪ أو أكثر • ● البرتقالي: أقل من ١٠٪ • ▼ الأحمر: المصروفات أكبر من الدخل</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+// ===================== البيانات الثابتة =====================
+const CATEGORIES = {
+  housing: ["السكن", "🏠"], food: ["الطعام", "🛒"], transport: ["المواصلات", "🚗"],
+  bills: ["الفواتير", "💡"], health: ["الصحة", "🩺"], education: ["التعليم", "📚"],
+  entertainment: ["الترفيه", "🎮"], debt: ["الأقساط والديون", "💳"], other: ["أخرى", "📦"]
+};
+const CURRENCIES = { SAR: "ريال سعودي", AED: "درهم إماراتي", KWD: "دينار كويتي", QAR: "ريال قطري",
+  BHD: "دينار بحريني", OMR: "ريال عماني", JOD: "دينار أردني", EGP: "جنيه مصري", IQD: "دينار عراقي",
+  MAD: "درهم مغربي", EUR: "يورو", USD: "دولار أمريكي" };
+const MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const SHORT = ["ينا","فبر","مار","أبر","ماي","يون","يول","أغس","سبت","أكت","نوف","ديس"];
+const SUGGESTIONS = [["الإيجار","housing"],["البقالة","food"],["البنزين","transport"],["الكهرباء","bills"],
+  ["الإنترنت","bills"],["الجوال","bills"],["قسط السيارة","debt"],["المدارس","education"],["اشتراكات","entertainment"]];
+const STORE_KEY = "budgetCalculation.v2";
+
+// ===================== أدوات =====================
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+function parseNumber(text) {
+  const map = { "٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9",
+                "۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9","٫":".",",":"." };
+  const s = String(text || "").trim().replace(/[٠-٩۰-۹٫,]/g, c => map[c]).replace(/[\s٬]/g, "");
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+function money(v) {
+  const n = new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(v);
+  return `${n} ${state.currency}`;
+}
+const pct = (v) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(v * 100) + "٪";
+const key = (y, m) => `${y}-${String(m).padStart(2, "0")}`;
+const split = (k) => k.split("-").map(Number);
+function shift(k, d) { const [y, m] = split(k); const i = y * 12 + (m - 1) + d; return key(Math.floor(i / 12), (i % 12 + 12) % 12 + 1); }
+const title = (k) => { const [y, m] = split(k); return `${MONTHS[m - 1]} ${y}`; };
+const nowKey = () => { const d = new Date(); return key(d.getFullYear(), d.getMonth() + 1); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+// ===================== الحالة والحفظ =====================
+let state = { currency: "SAR", months: {} };
+let current = nowKey();
+let calYear = split(current)[0];
+let editingId = null;
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) { const d = JSON.parse(raw); state.currency = d.currency || "SAR"; state.months = d.months || {}; }
+  } catch (e) { /* التخزين غير متاح */ }
+}
+function save() {
+  const months = {};
+  for (const [k, b] of Object.entries(state.months)) if (!isEmpty(b)) months[k] = b;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ version: 2, currency: state.currency, months })); } catch (e) {}
+}
+
+const isEmpty = (b) => !b || ((b.income || 0) <= 0 && !(b.expenses || []).length);
+const hasData = (k) => !isEmpty(state.months[k]);
+function month(k = current) {
+  if (!state.months[k]) state.months[k] = { income: 0, expenses: [] };
+  return state.months[k];
+}
+const total = (b) => (b.expenses || []).reduce((s, e) => s + e.amount, 0);
+const savings = (b) => (b.income || 0) - total(b);
+const rate = (b) => (b.income > 0 ? savings(b) / b.income : 0);
+
+function yearSummary(y) {
+  const s = { months: 0, income: 0, expenses: 0, savings: 0 };
+  for (let m = 1; m <= 12; m++) {
+    const b = state.months[key(y, m)];
+    if (isEmpty(b)) continue;
+    s.months++; s.income += b.income; s.expenses += total(b); s.savings += savings(b);
+  }
+  return s;
+}
+function statusColor(b) {
+  if (!b || b.income <= 0) return "var(--muted)";
+  if (savings(b) < 0) return "var(--bad)";
+  if (rate(b) < 0.1) return "var(--warn)";
+  return "var(--good)";
+}
+
+// ===================== العرض =====================
+function render() {
+  const b = month();
+  const sv = savings(b), tot = total(b), color = statusColor(b);
+
+  // الشهر
+  $("monthTitle").textContent = title(current);
+  $("backToday").hidden = current === nowKey();
+  const prev = shift(current, -1);
+  const canCopy = isEmpty(b) && hasData(prev);
+  $("copyPrev").hidden = !canCopy;
+  $("copyPrev").textContent = `📋 نسخ بيانات ${title(prev)}`;
+
+  // الدخل
+  if (document.activeElement !== $("income")) $("income").value = b.income > 0 ? String(b.income) : "";
+
+  // النتيجة
+  let head = "أدخل دخلك لمعرفة ما يمكنك ادخاره";
+  if (b.income > 0) head = sv > 0 ? "يمكنك ادخار هذا المبلغ شهرياً" : sv === 0 ? "دخلك يساوي مصروفاتك تماماً" : "⚠️ مصروفاتك تتجاوز دخلك بمقدار";
+  $("headline").textContent = head;
+  $("savingsValue").textContent = money(Math.abs(sv));
+  $("savingsValue").style.color = color;
+  $("rateBox").hidden = !(b.income > 0);
+  const er = b.income > 0 ? tot / b.income : 0;
+  $("rateBar").style.width = Math.min(Math.max(er, 0), 1) * 100 + "%";
+  $("rateBar").style.background = color;
+  $("expRate").textContent = `المصروفات ${pct(er)}`;
+  $("savRate").textContent = `الادخار ${pct(Math.max(rate(b), 0))}`;
+  $("rIncome").textContent = money(b.income || 0);
+  $("rExpenses").textContent = money(tot);
+  $("rYear").textContent = money(sv * 12);
+  $("rYear").style.color = color;
+
+  // المصروفات
+  $("expTotal").textContent = money(tot);
+  $("expList").innerHTML = b.expenses.length ? b.expenses.map(e => {
+    const [cn, ci] = CATEGORIES[e.category] || CATEGORIES.other;
+    return `<button class="exp" data-id="${esc(e.id)}"><span class="ic">${ci}</span>
+      <span class="nm"><b>${esc(e.name)}</b><span>${cn}</span></span><span class="am num">${money(e.amount)}</span></button>`;
+  }).join("") : `<div class="empty">لم تُضف أي مصروف بعد</div>`;
+
+  // التوزيع
+  const cats = {};
+  b.expenses.forEach(e => cats[e.category] = (cats[e.category] || 0) + e.amount);
+  const list = Object.entries(cats).filter(([, v]) => v > 0).sort((a, c) => c[1] - a[1]);
+  $("breakdownCard").hidden = !(list.length && b.income > 0);
+  $("breakdown").innerHTML = list.map(([c, v]) => {
+    const [cn, ci] = CATEGORIES[c] || CATEGORIES.other;
+    const p = b.income > 0 ? v / b.income : 0;
+    return `<div class="cat"><div class="t"><span>${ci} ${cn}</span><span><b class="num">${money(v)}</b>
+      <span class="muted small num">${pct(p)}</span></span></div>
+      <div class="bar"><i style="width:${Math.min(p, 1) * 100}%;background:var(--blue)"></i></div></div>`;
+  }).join("");
+
+  // 50/30/20
+  $("ruleCard").hidden = !(b.income > 0);
+  $("r50").textContent = money(b.income * 0.5);
+  $("r30").textContent = money(b.income * 0.3);
+  $("r20").textContent = money(b.income * 0.2);
+  const target = b.income * 0.2;
+  let adv, ac;
+  if (sv >= target) { adv = "✅ ممتاز! ادخارك يحقق هدف ٢٠٪ أو أكثر"; ac = "var(--good)"; }
+  else if (sv > 0) { adv = `💡 ينقصك ${money(target - sv)} شهرياً لتصل إلى ادخار ٢٠٪`; ac = "var(--warn)"; }
+  else { adv = "⚠️ حاول تقليل المصروفات حتى يتبقى لك جزء للادخار"; ac = "var(--bad)"; }
+  $("advice").textContent = adv; $("advice").style.color = ac;
+
+  renderChart();
+  save();
+}
+
+// ===================== المخطط =====================
+function niceStep(span) {
+  const raw = span / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 5, 10]) if (raw <= m * mag) return m * mag;
+  return 10 * mag;
+}
+function shortNum(v) {
+  const a = Math.abs(v), s = v < 0 ? "−" : "";
+  if (a >= 1e6) return s + +(a / 1e6).toFixed(1) + "M";
+  if (a >= 1000) return s + +(a / 1000).toFixed(1) + "K";
+  return s + Math.round(a);
+}
+function renderChart() {
+  const [year, selM] = split(current);
+  const W = 340, H = 190, L = 4, R = 36, T = 8, B = 22;
+  const pw = W - L - R, ph = H - T - B;
+  const data = [];
+  for (let m = 1; m <= 12; m++) {
+    const b = state.months[key(year, m)];
+    data.push(isEmpty(b) ? null : { exp: total(b), sav: savings(b), inc: b.income });
+  }
+  const vals = data.filter(Boolean).flatMap(d => [d.exp, d.sav]);
+  let top = Math.max(0, ...vals), bot = Math.min(0, ...vals);
+  if (top === bot) top = 1000;
+  const step = niceStep(top - bot);
+  top = Math.ceil(top / step) * step; bot = Math.floor(bot / step) * step;
+  const y = (v) => T + ph - (v - bot) / (top - bot) * ph;
+
+  let svg = "";
+  for (let v = bot; v <= top + 1e-9; v += step) {
+    svg += `<line class="${v === 0 ? "zero" : "grid"}" x1="${L}" x2="${L + pw}" y1="${y(v)}" y2="${y(v)}"/>`;
+    svg += `<text x="${L + pw + 5}" y="${y(v) + 3.5}" text-anchor="start" direction="ltr">${shortNum(v)}</text>`;
+  }
+  const gw = pw / 12, bw = Math.min(9, (gw - 8) / 2);
+  const bar = (x, v, cls) => {
+    const y0 = y(0), y1 = y(v), h = Math.abs(y1 - y0);
+    if (h < 0.5) return "";
+    const r = Math.min(3, bw / 2, h), up = v >= 0, top = Math.min(y0, y1);
+    // زوايا دائرية في الطرف البعيد عن خط الصفر فقط
+    const d = up
+      ? `M${x},${y0} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${y0} Z`
+      : `M${x},${y0} V${y1 - r} Q${x},${y1} ${x + r},${y1} H${x + bw - r} Q${x + bw},${y1} ${x + bw},${y1 - r} V${y0} Z`;
+    return `<path d="${d}" fill="${cls}"/>`;
+  };
+  data.forEach((d, i) => {
+    const gx = L + pw - (i + 1) * gw;   // يناير على اليمين
+    const cx = gx + gw / 2;
+    if (i + 1 === selM) svg += `<rect class="hl" x="${gx + 1}" y="${T}" width="${gw - 2}" height="${ph}" rx="4"/>`;
+    if (d) {
+      svg += bar(cx + 1, d.exp, "var(--blue)");          // المصروفات يميناً
+      svg += bar(cx - 1 - bw, d.sav, "var(--orange)");   // الادخار يساراً، وبينهما 2px
+    }
+    svg += `<text x="${cx}" y="${H - 6}" text-anchor="middle" class="${i + 1 === selM ? "sel" : ""}">${SHORT[i]}</text>`;
+    const tip = d ? `${MONTHS[i]}: الدخل ${money(d.inc)} • المصروفات ${money(d.exp)} • الادخار ${money(d.sav)}`
+                  : `${MONTHS[i]}: لا توجد بيانات`;
+    svg += `<rect class="hit" data-m="${i + 1}" x="${gx}" y="0" width="${gw}" height="${H}"><title>${esc(tip)}</title></rect>`;
+  });
+  $("chart").innerHTML = svg;
+  $("chartTitle").textContent = `المصروفات والادخار في ${year}`;
+  const s = yearSummary(year);
+  $("yearTotal").textContent = s.months
+    ? `مجموع الادخار في ${year}: ${money(s.savings)} — من ${s.months} أشهر محفوظة • اضغط على شهر لفتحه`
+    : "أضف بيانات الأشهر ليظهر المخطط";
+}
+
+// ===================== التقويم =====================
+function renderCalendar() {
+  $("calYear").textContent = calYear;
+  let html = "";
+  for (let m = 1; m <= 12; m++) {
+    const k = key(calYear, m), b = state.months[k];
+    let cls = "none", detail = "لا توجد بيانات";
+    if (!isEmpty(b)) {
+      const sv = savings(b);
+      cls = sv < 0 ? "bad" : rate(b) < 0.1 ? "warn" : "good";
+      detail = `${sv < 0 ? "▼" : rate(b) < 0.1 ? "●" : "▲"} <span class="num">${money(sv)}</span>`;
+    }
+    html += `<button class="cal-cell ${cls} ${k === current ? "current" : ""}" data-k="${k}"><b>${MONTHS[m - 1]}</b><span>${detail}</span></button>`;
+  }
+  $("calGrid").innerHTML = html;
+  const s = yearSummary(calYear);
+  $("calSum").innerHTML = `
+    <div><span>الأشهر المحفوظة</span><b>${s.months} من 12</b></div>
+    <div><span>مجموع الدخل</span><b class="num">${money(s.income)}</b></div>
+    <div><span>مجموع المصروفات</span><b class="num">${money(s.expenses)}</b></div>
+    <div><span>مجموع الادخار</span><b class="num" style="color:${s.savings < 0 ? "var(--bad)" : "var(--good)"}">${money(s.savings)}</b></div>`;
+}
+
+// ===================== النوافذ =====================
+let openSheetEl = null;
+function openSheet(el) { openSheetEl = el; $("sheetBg").style.display = "block"; requestAnimationFrame(() => el.classList.add("open")); }
+function closeSheet() {
+  if (!openSheetEl) return;
+  openSheetEl.classList.remove("open"); $("sheetBg").style.display = "none"; openSheetEl = null;
+  document.activeElement && document.activeElement.blur();
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1800); }
+
+function openExpense(id) {
+  editingId = id;
+  const e = id ? month().expenses.find(x => x.id === id) : null;
+  $("expSheetTitle").textContent = e ? "تعديل المصروف" : "مصروف جديد";
+  $("expName").value = e ? e.name : "";
+  $("expAmount").value = e ? String(e.amount) : "";
+  $("expCat").value = e ? e.category : "other";
+  $("expErr").textContent = "";
+  $("deleteExp").hidden = !e;
+  $("suggestBox").hidden = !!e;
+  openSheet($("expSheet"));
+  if (!e) setTimeout(() => $("expName").focus(), 300);
+}
+function saveExpense() {
+  const name = $("expName").value.trim(), amount = parseNumber($("expAmount").value);
+  if (!name) { $("expErr").textContent = "اكتب اسم المصروف"; return; }
+  if (amount === null || amount <= 0) { $("expErr").textContent = "اكتب مبلغاً صحيحاً أكبر من صفر"; return; }
+  const b = month(), category = $("expCat").value;
+  if (editingId) Object.assign(b.expenses.find(x => x.id === editingId), { name, amount, category });
+  else b.expenses.push({ id: uid(), name, amount, category });
+  closeSheet(); render(); toast("✓ تم الحفظ");
+}
+function goTo(k) { current = k; $("income").blur(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+
+// ===================== الأحداث =====================
+function init() {
+  load();
+  $("currency").innerHTML = Object.entries(CURRENCIES).map(([c, n]) => `<option value="${c}" title="${n}">${c}</option>`).join("");
+  $("currency").value = state.currency in CURRENCIES ? state.currency : "SAR";
+  $("expCat").innerHTML = Object.entries(CATEGORIES).map(([k, [n, i]]) => `<option value="${k}">${i} ${n}</option>`).join("");
+  $("chips").innerHTML = SUGGESTIONS.map(([n, c]) => `<button class="chip" data-n="${n}" data-c="${c}">${n}</button>`).join("");
+
+  $("income").addEventListener("input", (e) => { month().income = parseNumber(e.target.value) || 0; render(); });
+  $("currency").addEventListener("change", (e) => { state.currency = e.target.value; render(); });
+  $("prevMonth").onclick = () => goTo(shift(current, -1));
+  $("nextMonth").onclick = () => goTo(shift(current, 1));
+  $("backToday").onclick = () => goTo(nowKey());
+  $("copyPrev").onclick = () => {
+    const p = state.months[shift(current, -1)];
+    state.months[current] = { income: p.income, expenses: p.expenses.map(e => ({ ...e, id: uid() })) };
+    render(); toast("✓ تم نسخ بيانات الشهر السابق");
+  };
+  $("resetMonth").onclick = () => {
+    if (confirm(`هل تريد مسح دخل ومصروفات ${title(current)}؟`)) { delete state.months[current]; render(); }
+  };
+
+  $("addExp").onclick = () => openExpense(null);
+  $("expList").addEventListener("click", (e) => { const b = e.target.closest(".exp"); if (b) openExpense(b.dataset.id); });
+  $("saveExp").onclick = saveExpense;
+  $("expAmount").addEventListener("keydown", (e) => { if (e.key === "Enter") saveExpense(); });
+  $("deleteExp").onclick = () => {
+    const b = month(); b.expenses = b.expenses.filter(x => x.id !== editingId);
+    closeSheet(); render(); toast("تم حذف المصروف");
+  };
+  $("chips").addEventListener("click", (e) => {
+    const c = e.target.closest(".chip"); if (!c) return;
+    $("expName").value = c.dataset.n; $("expCat").value = c.dataset.c; $("expAmount").focus();
+  });
+
+  $("openCal").onclick = () => { calYear = split(current)[0]; renderCalendar(); openSheet($("calSheet")); };
+  $("prevYear").onclick = () => { calYear--; renderCalendar(); };
+  $("nextYear").onclick = () => { calYear++; renderCalendar(); };
+  $("calGrid").addEventListener("click", (e) => { const c = e.target.closest(".cal-cell"); if (c) { closeSheet(); goTo(c.dataset.k); } });
+  $("chart").addEventListener("click", (e) => {
+    const r = e.target.closest(".hit"); if (!r) return;
+    goTo(key(split(current)[0], Number(r.dataset.m)));
+  });
+
+  $("sheetBg").onclick = closeSheet;
+  document.querySelectorAll("[data-close]").forEach(b => b.onclick = closeSheet);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+  render();
+
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+}
+init();
+</script>
+</body>
+</html>
